@@ -80,3 +80,4 @@ resources:
             notebook_path: ../src/jobs/notify.ipynb
             base_parameters:
               run_id: '{{job.run_id}}'
+      performance_target: STANDARD
