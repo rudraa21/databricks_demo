@@ -1,0 +1,15 @@
+resources:
+  pipelines:
+    day5_retail:
+      name: day5_retail
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      serverless: true
+      continuous: false
+      channel: current
+      root_path: ../src/pipelines/day5_retail
+      libraries:
+        - glob:
+            include: ../src/pipelines/day5_retail/transformations/**
+      configuration:
+        landing_root: ${var.landing_root}

@@ -1,0 +1,82 @@
+# ingest_check -> has_new_files (if/else) -> refresh_pipeline -> check_regions (For each)
+#   -> publish_summary ; notify runs only if something failed.
+resources:
+  jobs:
+    day5_orchestration:
+      name: day5_orchestration
+      max_concurrent_runs: 1
+
+      # Job parameters are passed to every notebook task as widgets.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: landing_root
+          default: ${var.landing_root}
+        - name: regions
+          default: '["NORTH","SOUTH","WEST","EAST"]'
+
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+
+      # Paused in dev mode automatically; unpause in prod.
+      trigger:
+        periodic:
+          interval: 1
+          unit: DAYS
+        pause_status: PAUSED
+
+      tasks:
+        - task_key: ingest_check
+          notebook_task:
+            notebook_path: ../src/jobs/ingest_check.ipynb
+
+        - task_key: has_new_files
+          depends_on:
+            - task_key: ingest_check
+          condition_task:
+            left: '{{tasks.ingest_check.values.file_count}}'
+            op: GREATER_THAN
+            right: '0'
+
+        - task_key: refresh_pipeline
+          depends_on:
+            - task_key: has_new_files
+              outcome: 'true'
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.day5_retail.id}
+
+        - task_key: check_regions
+          depends_on:
+            - task_key: refresh_pipeline
+          for_each_task:
+            inputs: '{{job.parameters.regions}}'
+            concurrency: 2
+            task:
+              task_key: check_region_iteration
+              notebook_task:
+                notebook_path: ../src/jobs/check_region.ipynb
+                base_parameters:
+                  region: '{{input}}'
+
+        - task_key: publish_summary
+          depends_on:
+            - task_key: check_regions
+          notebook_task:
+            notebook_path: ../src/jobs/publish_summary.ipynb
+            base_parameters:
+              run_id: '{{job.run_id}}'
+
+        - task_key: notify
+          depends_on:
+            - task_key: ingest_check
+            - task_key: refresh_pipeline
+            - task_key: check_regions
+            - task_key: publish_summary
+          run_if: AT_LEAST_ONE_FAILED
+          notebook_task:
+            notebook_path: ../src/jobs/notify.ipynb
+            base_parameters:
+              run_id: '{{job.run_id}}'

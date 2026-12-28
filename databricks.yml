@@ -1,0 +1,29 @@
+# Day 5 demo bundle: SDP pipeline + Lakeflow Job, deployed from Git.
+bundle:
+  name: day5_retail_demo
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catalog for the demo tables
+    default: azure_databricks_de
+  schema:
+    description: Schema for the demo tables (must match the volume path in the pipeline SQL)
+    default: day5_demo
+  landing_root:
+    description: Raw JSON landing folder (Auto Loader source)
+    default: /Volumes/azure_databricks_de/day5_demo/landing/raw
+
+targets:
+  dev:
+    # Development mode: resources get a [dev <user>] prefix, schedules are paused,
+    # and the pipeline runs in development mode.
+    mode: development
+    default: true
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
