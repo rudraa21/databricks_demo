@@ -1,4 +1,5 @@
 -- Day 5: gold_region_sales feeds the job's For each task (one iteration per region).
+-- Extra change in my branch code.
 CREATE OR REFRESH MATERIALIZED VIEW gold_region_sales
 COMMENT 'Orders, units and revenue per region and day'
 AS SELECT
